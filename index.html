@@ -98,7 +98,7 @@ ol li{margin-bottom:6px}
 <main>
   <div id="banner"></div>
   <section class="card" id="setup">
-    <div class="card-title">Pengaturan Koneksi <span class="sub">v2.7</span></div>
+    <div class="card-title">Pengaturan Koneksi <span class="sub">v2.7.1</span></div>
     <label for="url">Alamat Web App (berakhiran /exec)</label>
     <input id="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec">
     <label for="pin">PIN (sama dengan di kode Apps Script)</label>
@@ -227,7 +227,7 @@ ol li{margin-bottom:6px}
 
 <script type="text/plain" id="gs">// Rekapan Srogo - tempel di Ekstensi > Apps Script
 var PIN = '1234'; // GANTI dengan PIN-mu sendiri
-var VER = '2.7';
+var VER = '2.7.1';
 
 function json_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function norm_(v){ return String(v).replace(/\s+/g,' ').trim().toUpperCase(); }
@@ -291,13 +291,23 @@ function accScan_(sh){
   var rng = sh.getDataRange(), v = rng.getValues(), f = rng.getFormulas(), blocks = [], stock = [], sc = null, i, j, r, k;
   function cat_(t){ if (t === 'TG') return 'TG'; if (t === 'CASE') return 'CASE'; if (t.indexOf('EL') === 0) return 'ELEKTRIKAL'; return ''; }
   // hanya baca area ACC: mulai dari baris yang bertuliskan persis "ACC" (kalau tidak ada, dari awal sheet)
-  var start = 0, q;
-  outer: for (q = 0; q < v.length; q++) for (j = 0; j < v[q].length; j++) if (norm_(v[q][j]) === 'ACC') { start = q; break outer; }
+  // baris pembatas ACC: sel "ACC" yang sendirian di barisnya (kolom A-L), bukan baris "ACC" di tabel penjualan
+  var start = 0, hdr = 0, q, m, only;
+  outer: for (q = 0; q < v.length; q++) {
+    for (j = 0; j < v[q].length; j++) if (norm_(v[q][j]) === 'ACC') {
+      only = true;
+      for (m = 0; m < Math.min(12, v[q].length); m++) if (m !== j && String(v[q][m]).trim() !== '') only = false;
+      if (only) { start = q; break outer; }
+    }
+  }
   for (i = start; i < v.length; i++) {
-    // tabel stok ACC: kolom N sampai W
-    if (norm_(v[i][14]) === 'NAMA BARANG') {
-      sc = {kode:-1, awal:-1, masuk:-1, keluar:-1, akhir:-1, terjual:-1, harga:-1};
-      for (j = 13; j <= 22 && j < v[i].length; j++) {
+    // tabel stok ACC: judul NAMA BARANG di sisi kanan (kolom M ke kanan, seharusnya N sampai W)
+    var nmc = -1;
+    for (j = 12; j < v[i].length; j++) if (norm_(v[i][j]) === 'NAMA BARANG') { nmc = j; break; }
+    if (nmc >= 0) {
+      sc = {nm:nmc, kode:-1, awal:-1, masuk:-1, keluar:-1, akhir:-1, terjual:-1, harga:-1};
+      hdr = i + 1;
+      for (j = Math.max(0, nmc - 1); j <= nmc + 9 && j < v[i].length; j++) {
         var t = norm_(v[i][j]);
         if (t === 'KODE') sc.kode = j; else if (t === 'STOK AWAL') sc.awal = j; else if (t === 'MASUK') sc.masuk = j;
         else if (t === 'KELUAR') sc.keluar = j; else if (t === 'STOK AKHIR') sc.akhir = j; else if (t === 'TERJUAL') sc.terjual = j;
@@ -305,9 +315,9 @@ function accScan_(sh){
       }
       if (sc.kode < 0 || sc.terjual < 0) sc = null;
     } else if (sc) {
-      var nm = norm_(v[i][14]), kd = String(v[i][sc.kode]).trim();
+      var nm = norm_(v[i][sc.nm]), kd = String(v[i][sc.kode]).trim();
       if (nm && kd && !/^TOTAL/.test(nm)) stock.push({
-        row:i + 1, name:String(v[i][14]).trim(), kode:kd,
+        row:i + 1, name:String(v[i][sc.nm]).trim(), kode:kd,
         harga:sc.harga >= 0 ? num_(v[i][sc.harga]) : 0,
         awal:sc.awal >= 0 ? num_(v[i][sc.awal]) : 0,
         masuk:sc.masuk >= 0 ? num_(v[i][sc.masuk]) : 0,
@@ -339,7 +349,7 @@ function accScan_(sh){
       if (name) blocks.push({name:name, ket:ket + 1, free:free});
     }
   }
-  return {blocks:blocks, stock:stock};
+  return {blocks:blocks, stock:stock, dbg:{start:start + 1, hdr:hdr}};
 }
 
 function acc_(sh, d){
@@ -527,7 +537,7 @@ function doGet(e){
   }
   if (p.action === 'acc') {
     var A = accScan_(sh);
-    return json_({ok:true, stock:A.stock, fl:A.blocks.map(function(b){ return {name:b.name, free:{TG:b.free.TG.length, CASE:b.free.CASE.length, ELEKTRIKAL:b.free.ELEKTRIKAL.length}}; })});
+    return json_({ok:true, dbg:{start:A.dbg.start, hdr:A.dbg.hdr, stock:A.stock.length, fl:A.blocks.length}, stock:A.stock, fl:A.blocks.map(function(b){ return {name:b.name, free:{TG:b.free.TG.length, CASE:b.free.CASE.length, ELEKTRIKAL:b.free.ELEKTRIKAL.length}}; })});
   }
   return json_({ok:true, sheet:p.sheet, products:scan_(sh).products});
 }
@@ -629,7 +639,7 @@ function doPost(e){
   var today = ymd();
   var queue = ld('rs_queue',[]);
   var log = ld('rs_log',[]).filter(function(x){return x.date===today});
-  var sheets = ld('rs_sheets',[]), sheet = '', products = [], type = 'terjual', picked = null, tplMode = false, accData = {fl:[],stock:[]}, saldoData = {rows:[],total:0}, sPick = null, curSrc = '', sumData = {rows:[],at:''}, rPick = null, APP_VER = '2.7', serverOld = false, authBlock = false;
+  var sheets = ld('rs_sheets',[]), sheet = '', products = [], type = 'terjual', picked = null, tplMode = false, accData = {fl:[],stock:[]}, saldoData = {rows:[],total:0}, sPick = null, accDbg = {}, curSrc = '', sumData = {rows:[],at:''}, rPick = null, APP_VER = '2.7.1', serverOld = false, authBlock = false;
   var TL = {terjual:'Terjual', akhir:'Stok akhir', masuk:'Masuk', keluar:'Keluar', acc:'ACC', acc_undo:'Batal ACC', saldo:'Saldo', saldo_undo:'Batal saldo', rekap:'Rekap bank', rekap_undo:'Batal rekap'};
 
   $('gsView').textContent = $('gs').textContent;
@@ -720,9 +730,10 @@ function doPost(e){
   function loadAcc(src){
     return api({action:'acc',sheet:src}).then(function(r){
       if(!r.ok) throw new Error(r.error||'Gagal');
-      accData={fl:r.fl,stock:r.stock}; sv('rs_acc_'+src,accData);
-    }).catch(function(){
-      accData=ld('rs_acc_'+src,{fl:[],stock:[]});
+      if(!r.stock||!r.fl) throw new Error('kode server lama, perbarui Apps Script');
+      accData={fl:r.fl,stock:r.stock}; accDbg=r.dbg||{}; sv('rs_acc_'+src,accData);
+    }).catch(function(err){
+      accData=ld('rs_acc_'+src,{fl:[],stock:[]}); accDbg={err:err.message};
     }).then(fillFl);
   }
 
@@ -811,7 +822,7 @@ function doPost(e){
     var baseList = (type === 'acc') ? accData.stock : (type === 'akhir') ? products.filter(isPernetItem) : products;
     $('pernetHint').classList.toggle('hidden', type !== 'akhir');
     if(!q){
-      var label = (type === 'acc' && !baseList.length) ? 'Tabel stok ACC (kolom N–W) tidak terbaca di sheet ini.' : (type === 'akhir')
+      var label = (type === 'acc' && !baseList.length) ? ('Tabel stok ACC tidak terbaca. '+(accDbg.err?('Penyebab: '+accDbg.err+'.'):('Baris ACC: '+(accDbg.start||'-')+', judul NAMA BARANG: '+(accDbg.hdr?('baris '+accDbg.hdr):'tidak ditemukan')+'.'))) : (type === 'akhir')
         ? 'Ketik nama voucher / kartu perdana. ' + baseList.length + ' item Pernet tersedia.'
         : 'Ketik kode atau nama barang. ' + baseList.length + ' barang tersedia.';
       ul.innerHTML='<li class="sub" style="cursor:default">'+label+'</li>';
