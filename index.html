@@ -98,7 +98,7 @@ ol li{margin-bottom:6px}
 <main>
   <div id="banner"></div>
   <section class="card" id="setup">
-    <div class="card-title">Pengaturan Koneksi <span class="sub">v2.7.1</span></div>
+    <div class="card-title">Pengaturan Koneksi <span class="sub">v2.7.2</span></div>
     <label for="url">Alamat Web App (berakhiran /exec)</label>
     <input id="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec">
     <label for="pin">PIN (sama dengan di kode Apps Script)</label>
@@ -227,7 +227,7 @@ ol li{margin-bottom:6px}
 
 <script type="text/plain" id="gs">// Rekapan Srogo - tempel di Ekstensi > Apps Script
 var PIN = '1234'; // GANTI dengan PIN-mu sendiri
-var VER = '2.7.1';
+var VER = '2.7.2';
 
 function json_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function norm_(v){ return String(v).replace(/\s+/g,' ').trim().toUpperCase(); }
@@ -300,11 +300,13 @@ function accScan_(sh){
       if (only) { start = q; break outer; }
     }
   }
-  for (i = start; i < v.length; i++) {
+  for (i = 0; i < v.length; i++) {
     // tabel stok ACC: judul NAMA BARANG di sisi kanan (kolom M ke kanan, seharusnya N sampai W)
     var nmc = -1;
     for (j = 12; j < v[i].length; j++) if (norm_(v[i][j]) === 'NAMA BARANG') { nmc = j; break; }
-    if (nmc >= 0) {
+    if (nmc >= 0 && hdr) {
+      sc = null; // tabel kanan kedua: stok ACC sudah selesai dibaca
+    } else if (nmc >= 0) {
       sc = {nm:nmc, kode:-1, awal:-1, masuk:-1, keluar:-1, akhir:-1, terjual:-1, harga:-1};
       hdr = i + 1;
       for (j = Math.max(0, nmc - 1); j <= nmc + 9 && j < v[i].length; j++) {
@@ -327,7 +329,7 @@ function accScan_(sh){
       });
     }
     // blok frontliner: judul HARGA diikuti KODE di kolom B sampai M
-    for (j = 2; j <= 11; j++) {
+    for (j = 2; j <= 11 && i >= start; j++) {
       if (norm_(v[i][j]) !== 'HARGA' || norm_(v[i][j + 1]) !== 'KODE') continue;
       var ket = j - 1, no = j - 2, name = '';
       for (k = i - 1; k >= Math.max(0, i - 3); k--) {
@@ -639,7 +641,7 @@ function doPost(e){
   var today = ymd();
   var queue = ld('rs_queue',[]);
   var log = ld('rs_log',[]).filter(function(x){return x.date===today});
-  var sheets = ld('rs_sheets',[]), sheet = '', products = [], type = 'terjual', picked = null, tplMode = false, accData = {fl:[],stock:[]}, saldoData = {rows:[],total:0}, sPick = null, accDbg = {}, curSrc = '', sumData = {rows:[],at:''}, rPick = null, APP_VER = '2.7.1', serverOld = false, authBlock = false;
+  var sheets = ld('rs_sheets',[]), sheet = '', products = [], type = 'terjual', picked = null, tplMode = false, accData = {fl:[],stock:[]}, saldoData = {rows:[],total:0}, sPick = null, accDbg = {}, curSrc = '', sumData = {rows:[],at:''}, rPick = null, APP_VER = '2.7.2', serverOld = false, authBlock = false;
   var TL = {terjual:'Terjual', akhir:'Stok akhir', masuk:'Masuk', keluar:'Keluar', acc:'ACC', acc_undo:'Batal ACC', saldo:'Saldo', saldo_undo:'Batal saldo', rekap:'Rekap bank', rekap_undo:'Batal rekap'};
 
   $('gsView').textContent = $('gs').textContent;
