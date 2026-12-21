@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<title>Rekapan Srogo</title>
+<title>Rekapan</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a6c52'/%3E%3Ctext x='32' y='42' font-family='Arial,sans-serif' font-size='28' font-weight='700' text-anchor='middle' fill='white'%3ERS%3C/text%3E%3C/svg%3E">
 <meta name="mobile-web-app-capable" content="yes">
@@ -92,13 +92,14 @@ ol li{margin-bottom:6px}
 </head>
 <body>
 <header>
-  <div class="hl"><div class="brand">RS</div><div><h1>Rekapan Srogo</h1><div class="sub" id="pending">Siap digunakan</div></div></div>
+  <div class="hl"><div class="brand">RS</div><div><h1 id="ttl">Rekapan</h1><div class="sub" id="pending">Siap digunakan</div></div></div>
   <button class="btn" id="btnSetup">Pengaturan</button>
 </header>
 <main>
   <div id="banner"></div>
   <section class="card" id="setup">
-    <div class="card-title">Pengaturan Koneksi <span class="sub">v2.7.4</span></div>
+    <div class="card-title">Pengaturan Koneksi <span class="sub">v2.8</span></div>
+    <div id="cabWrap"><label>Cabang tersimpan</label><div id="cabList" style="display:flex;gap:8px;flex-wrap:wrap"></div><p class="hint">Untuk menambah cabang, isi alamat Web App dan PIN cabang baru di bawah, lalu Simpan. Cabang dikenali otomatis.</p></div>
     <label for="url">Alamat Web App (berakhiran /exec)</label>
     <input id="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec">
     <label for="pin">PIN (sama dengan di kode Apps Script)</label>
@@ -227,7 +228,8 @@ ol li{margin-bottom:6px}
 
 <script type="text/plain" id="gs">// Rekapan Srogo - tempel di Ekstensi > Apps Script
 var PIN = '1234'; // GANTI dengan PIN-mu sendiri
-var VER = '2.7.4';
+var VER = '2.8';
+var CABANG = ''; // kosongkan = nama cabang otomatis dari kata pertama judul file (SROGO, ASA). Isi supaya nama tetap walau file diganti nama
 
 function json_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function norm_(v){ return String(v).replace(/\s+/g,' ').trim().toUpperCase(); }
@@ -289,7 +291,7 @@ function scan_(sh){
 
 function accScan_(sh){
   var rng = sh.getDataRange(), v = rng.getValues(), f = rng.getFormulas(), blocks = [], stock = [], sc = null, i, j, r, k;
-  function cat_(t){ if (t === 'TG') return 'TG'; if (t === 'CASE') return 'CASE'; if (t.indexOf('EL') === 0) return 'ELEKTRIKAL'; return ''; }
+  function cat_(t){ if (t === 'TG' || t.indexOf('TEMPERED') === 0) return 'TG'; if (t === 'CASE' || t === 'SOFTCASE' || t === 'SOFT CASE') return 'CASE'; if (t.indexOf('EL') === 0) return 'ELEKTRIKAL'; return ''; }
   // hanya baca area ACC: mulai dari baris yang bertuliskan persis "ACC" (kalau tidak ada, dari awal sheet)
   // baris pembatas ACC: sel "ACC" yang sendirian di barisnya (kolom A-L), bukan baris "ACC" di tabel penjualan
   var start = 0, hdr = 0, hl = '', scNm = -1, q, m, only;
@@ -464,6 +466,12 @@ function saldo_(sh, d){
   return out;
 }
 
+function cabang_(){
+  var raw = String(CABANG || SpreadsheetApp.getActiveSpreadsheet().getName()).trim().split(/[\s_\-]+/)[0] || 'CABANG';
+  var kode = raw.toUpperCase().replace(/[^A-Z0-9]/g, '') || 'CABANG';
+  return {kode:kode, nama:raw};
+}
+
 function auth_(pin){
   var c = CacheService.getScriptCache(), n = Number(c.get('pinfail') || 0);
   if (n >= 5) return 'Terlalu banyak PIN salah. Coba lagi dalam 10 menit.';
@@ -513,44 +521,42 @@ function sumScan_(sh){
 function rekap_(sh, d){
   var S = sumScan_(sh);
   if (!S) throw new Error('Tabel penjualan tidak ditemukan di sheet ini');
-  var key = norm_(d.key), cnt = null, lab = null;
-  S.rows.forEach(function(x){
-    if (norm_(x.rn) === key) cnt = x;
-    if (key !== 'PULSA' && norm_(x.l).indexOf('LABA ' + key) === 0) lab = x;
-  });
+  var x = null, sg = norm_(d.sig);
+  S.rows.forEach(function(r){ if (norm_(r.l) + '|' + norm_(r.rn) === sg && (!x || r.row === d.row)) x = r; });
+  if (!x) throw new Error('Baris "' + d.name + '" tidak ditemukan di tabel penjualan');
   var src = (d.type === 'rekap') ? d.vals : d.restore, plan = [], old = {};
-  [['n', cnt, S.rvCol, 'rf', 'rraw'], ['l', lab, S.lvCol, 'lf', 'lraw']].forEach(function(z){
+  [['n', S.rvCol, 'rf', 'rraw'], ['l', S.lvCol, 'lf', 'lraw']].forEach(function(z){
     if (!src || src[z[0]] === undefined || src[z[0]] === null) return;
-    if (!z[1]) throw new Error('Baris ' + d.key + ' tidak ditemukan di tabel penjualan');
-    if (z[1][z[3]]) throw new Error('Sel ini berisi rumus, tidak diubah');
+    if (x[z[2]]) throw new Error('Sel ini berisi rumus, tidak diubah');
     var val = src[z[0]];
     if (d.type === 'rekap') { val = Number(val); if (!isFinite(val) || val < 0) throw new Error('Angka tidak valid'); }
-    plan.push([z[1].row, z[2], val]); old[z[0]] = z[1][z[4]];
+    plan.push([x.row, z[1], val]); old[z[0]] = x[z[3]];
   });
   if (!plan.length) throw new Error('Tidak ada yang diubah');
   plan.forEach(function(w){ sh.getRange(w[0], w[1]).setValue(w[2]); });
   SpreadsheetApp.flush();
   var S2 = sumScan_(sh) || S, tot = S2.rows[S2.rows.length - 1];
-  return {ok:true, name:d.key, old:old, totalRp:tot.lv, totalTrx:tot.rv};
+  return {ok:true, name:d.name, old:old, totalRp:tot.lv, totalTrx:tot.rv};
 }
 
 function doGet(e){
   var p = e.parameter || {};
   var er = auth_(p.pin);
   if (er) return json_({ok:false, error:er});
+  if (p.cabang && p.cabang !== cabang_().kode) return json_({ok:false, error:'Alamat ini milik cabang ' + cabang_().kode + ', bukan ' + p.cabang});
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (p.action === 'sheets') return json_({ok:true, ver:VER, sheets:ss.getSheets().map(function(s){ return s.getName(); })});
+  if (p.action === 'sheets') return json_({ok:true, ver:VER, cabang:cabang_(), sheets:ss.getSheets().map(function(s){ return s.getName(); })});
   var sh = ss.getSheetByName(String(p.sheet || ''));
   if (!sh) return json_({ok:false, error:'Sheet "' + p.sheet + '" belum ada'});
   if (p.action === 'ringkas') {
     var SM = sumScan_(sh);
     if (!SM) return json_({ok:false, error:'Tabel penjualan tidak ditemukan'});
-    return json_({ok:true, rows:SM.rows.map(function(x){ return {row:x.row, l:x.l, rn:x.rn, lv:x.lv, rv:x.rv}; })});
+    return json_({ok:true, rows:SM.rows.map(function(x){ return {row:x.row, l:x.l, rn:x.rn, lv:x.lv, rv:x.rv, lf:x.lf, rf:x.rf}; })});
   }
   if (p.action === 'saldo') {
     var SL = saldoScan_(sh);
     if (!SL) return json_({ok:false, error:'Tabel saldo tidak ditemukan'});
-    return json_({ok:true, total:SL.total, rows:SL.rows.map(function(x){ return {row:x.row, name:x.name, awal:x.awal, p:x.p, a:x.a, t:x.t, pen:x.pen}; })});
+    return json_({ok:true, hasTrx:SL.cols.trx > 0, total:SL.total, rows:SL.rows.map(function(x){ return {row:x.row, name:x.name, awal:x.awal, p:x.p, a:x.a, t:x.t, pen:x.pen}; })});
   }
   if (p.action === 'acc') {
     var A = accScan_(sh);
@@ -566,6 +572,7 @@ function doPost(e){
     var d = JSON.parse(e.postData.contents);
     var er = auth_(d.pin);
     if (er) return json_({ok:false, error:er});
+    if (d.cabang && d.cabang !== cabang_().kode) return json_({ok:false, error:'Alamat ini milik cabang ' + cabang_().kode + ', bukan ' + d.cabang});
     var cache = CacheService.getScriptCache();
     if (cache.get('id_' + d.id)) return json_({ok:true, dup:true});
     var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(String(d.sheet));
@@ -646,27 +653,52 @@ function doPost(e){
 <script>
 (function(){
   var $ = function(id){return document.getElementById(id)};
-  function ld(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}
-  function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  var NS='', BR={};
+  function KK(k){ return NS ? k.replace(/^rs_/,'rs_'+NS+'_') : k; }
+  function ld(k,d){try{var v=localStorage.getItem(KK(k));return v==null?d:JSON.parse(v)}catch(e){return d}}
+  function sv(k,v){try{localStorage.setItem(KK(k),JSON.stringify(v))}catch(e){}}
+  function ldG(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}
+  function svG(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  function migrateLegacy(kode){
+    var ks=[],i,k;
+    for(i=0;i<localStorage.length;i++){ k=localStorage.key(i); if(/^rs_/.test(k)&&!/^rs_[A-Z0-9]+_/.test(k)&&k!=='rs_branches'&&k!=='rs_active') ks.push(k); }
+    ks.forEach(function(k2){ try{ localStorage.setItem(k2.replace(/^rs_/,'rs_'+kode+'_'),localStorage.getItem(k2)); localStorage.removeItem(k2); }catch(e){} });
+  }
+  function adoptLegacy(c){
+    migrateLegacy(c.kode); NS=c.kode; BR[c.kode]={url:cfg.url,pin:cfg.pin,nama:c.nama||c.kode};
+    svG('rs_branches',BR); svG('rs_active',c.kode); location.reload();
+  }
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function rp(n){return 'Rp '+(Number(n)||0).toLocaleString('id-ID')}
   function ymd(){var n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')}
 
-  var cfg = ld('rs_cfg',{url:'',pin:''});
+  BR = ldG('rs_branches',{}); var act = ldG('rs_active','');
+  if(act && BR[act]) NS = act;
+  var cfg = NS ? {url:BR[NS].url,pin:BR[NS].pin} : ld('rs_cfg',{url:'',pin:''});
   var today = ymd();
   var queue = ld('rs_queue',[]);
   var log = ld('rs_log',[]).filter(function(x){return x.date===today});
-  var sheets = ld('rs_sheets',[]), sheet = '', products = [], type = 'terjual', picked = null, tplMode = false, accData = {fl:[],stock:[]}, saldoData = {rows:[],total:0}, sPick = null, accDbg = {}, curSrc = '', sumData = {rows:[],at:''}, rPick = null, APP_VER = '2.7.4', serverOld = false, authBlock = false;
+  var sheets = ld('rs_sheets',[]), sheet = '', products = [], type = 'terjual', picked = null, tplMode = false, accData = {fl:[],stock:[]}, saldoData = {rows:[],total:0}, sPick = null, accDbg = {}, curSrc = '', sumData = {rows:[],at:''}, rPick = null, APP_VER = '2.8', serverOld = false, authBlock = false;
   var TL = {terjual:'Terjual', akhir:'Stok akhir', masuk:'Masuk', keluar:'Keluar', acc:'ACC', acc_undo:'Batal ACC', saldo:'Saldo', saldo_undo:'Batal saldo', rekap:'Rekap bank', rekap_undo:'Batal rekap'};
 
   $('gsView').textContent = $('gs').textContent;
+  if(NS){ var nm0=(BR[NS]&&BR[NS].nama)||NS; $('ttl').textContent='Rekapan '+nm0; document.title='Rekapan '+nm0; }
+  (function(){
+    var ks=Object.keys(BR), box=$('cabList'); if(!ks.length){ $('cabWrap').classList.add('hidden'); return; }
+    ks.forEach(function(k){
+      var b=document.createElement('button'); b.className='btn'; b.textContent=BR[k].nama||k;
+      if(k===NS){ b.style.borderColor='var(--acc)'; b.style.color='var(--acc)'; b.style.fontWeight='700'; }
+      b.onclick=function(){ if(k!==NS){ svG('rs_active',k); location.reload(); } };
+      box.appendChild(b);
+    });
+  })();
   $('url').value = cfg.url || '';
   $('pin').value = cfg.pin || '';
 
   function banner(msg,cls){ $('banner').innerHTML = msg ? '<div class="note '+(cls||'')+'">'+esc(msg)+'</div>' : ''; }
   function readQty(){ var s=$('qty').value.trim(); if(s==='') return NaN; return Number(s); }
-  function api(params){
-    var u = cfg.url+'?'+new URLSearchParams(Object.assign({pin:cfg.pin},params)).toString();
+  function api(params,noBranch){
+    var u = cfg.url+'?'+new URLSearchParams(Object.assign({pin:cfg.pin},(NS&&!noBranch)?{cabang:NS}:{},params)).toString();
     return fetch(u).then(function(r){return r.json()});
   }
   function postEntry(e){
@@ -676,6 +708,7 @@ function doPost(e){
   function loadSheets(){
     return api({action:'sheets'}).then(function(r){
       if(!r.ok) throw new Error(r.error||'Gagal');
+      if(r.cabang&&r.cabang.kode&&!NS) adoptLegacy(r.cabang);
       sheets = r.sheets; sv('rs_sheets',sheets); banner('');
       serverOld=(r.ver!==APP_VER);
       if(serverOld) banner('Kode server ini '+(r.ver?'versi '+r.ver:'versi lama')+'. Tempel ulang kode terbaru (v'+APP_VER+') di Apps Script, lalu Deploy versi Baru.','warn');
@@ -760,7 +793,7 @@ function doPost(e){
     if(!saldoData.rows.length){ul.innerHTML='<li class="sub" style="cursor:default">Tabel saldo tidak terbaca di sheet ini.</li>';return;}
     saldoData.rows.forEach(function(x){
       var li=document.createElement('li');
-      li.innerHTML='<span><b>'+esc(x.name)+'</b><span class="sub">Awal '+rp(x.awal)+' · Akhir '+rp(x.a)+' · '+x.t+' trx</span></span><span class="pill">penjualan<br><strong>'+rp(x.pen)+'</strong></span>';
+      li.innerHTML='<span><b>'+esc(x.name)+'</b><span class="sub">Awal '+rp(x.awal)+' · Akhir '+rp(x.a)+(saldoData.hasTrx===false?'':' · '+x.t+' trx')+'</span></span><span class="pill">penjualan<br><strong>'+rp(x.pen)+'</strong></span>';
       li.onclick=function(){openSaldo(x)};
       ul.appendChild(li);
     });
@@ -770,18 +803,18 @@ function doPost(e){
     if(!src){saldoData={rows:[],total:0};renderSaldo();return Promise.resolve();}
     return api({action:'saldo',sheet:src}).then(function(r){
       if(!r.ok) throw new Error(r.error||'Gagal');
-      saldoData={rows:r.rows,total:r.total}; sv('rs_saldo_'+src,saldoData);
+      if(!r.rows) throw new Error('kode server lama');
+      saldoData={rows:r.rows,total:r.total,hasTrx:r.hasTrx!==false}; sv('rs_saldo_'+src,saldoData);
     }).catch(function(){ saldoData=ld('rs_saldo_'+src,{rows:[],total:0}); }).then(function(){
-      if(tplMode) saldoData={total:0,rows:saldoData.rows.map(function(x){return Object.assign({},x,{awal:x.a,p:0,a:0,t:0,pen:0})})};
+      if(tplMode) saldoData={total:0,hasTrx:saldoData.hasTrx,rows:saldoData.rows.map(function(x){return Object.assign({},x,{awal:x.a,p:0,a:0,t:0,pen:0})})};
       renderSaldo();
     });
   }
-  var REKAP=['PULSA','SEA BANK','BCA','BNI','DANA'];
-  function nrm(x){return String(x||'').toUpperCase().replace(/\s+/g,' ').trim();}
-  function sumRow(k){
-    var c=null,l=null;
-    sumData.rows.forEach(function(x){ if(nrm(x.rn)===k)c=x; if(k!=='PULSA'&&nrm(x.l).indexOf('LABA '+k)===0)l=x; });
-    return {c:c,l:l};
+  function rekapRows(){
+    return sumData.rows.filter(function(x){
+      if(/^TOTAL/i.test(x.l)||/^TOTAL/i.test(x.rn)) return false;
+      return (!!x.rn&&!x.rf)||(!!x.l&&!x.lf);
+    });
   }
   function renderSum(){
     var ul=$('sumList'); ul.innerHTML='';
@@ -793,10 +826,12 @@ function doPost(e){
     });
     $('sumAt').textContent=sumData.at?('Diperbarui '+sumData.at):'';
     var rl=$('rekapList'); rl.innerHTML='';
-    REKAP.forEach(function(k){
-      var q=sumRow(k), li=document.createElement('li');
-      li.innerHTML='<span><b>'+k+'</b><span class="sub">jumlah '+(q.c&&q.c.rv!=null?q.c.rv:'—')+(k!=='PULSA'?' · laba '+(q.l&&q.l.lv!=null?rp(q.l.lv):'—'):'')+'</span></span>';
-      li.onclick=function(){openRekap(k)};
+    rekapRows().forEach(function(x){
+      var cn=!!x.rn&&!x.rf, lb=!!x.l&&!x.lf, li=document.createElement('li'), t=[];
+      if(cn) t.push('jumlah '+(x.rv==null?'—':x.rv));
+      if(lb) t.push('laba '+(x.lv==null?'—':rp(x.lv)));
+      li.innerHTML='<span><b>'+esc(x.rn||x.l)+'</b><span class="sub">'+t.join(' · ')+'</span></span>';
+      li.onclick=function(){openRekap(x)};
       rl.appendChild(li);
     });
   }
@@ -804,17 +839,19 @@ function doPost(e){
     if(!src){sumData={rows:[],at:''};renderSum();return Promise.resolve();}
     return api({action:'ringkas',sheet:src}).then(function(r){
       if(!r.ok) throw new Error(r.error||'Gagal');
+      if(!r.rows) throw new Error('kode server lama');
       sumData={rows:r.rows,at:new Date().toTimeString().slice(0,5)}; sv('rs_sum_'+src,sumData);
     }).catch(function(){ sumData=ld('rs_sum_'+src,{rows:[],at:''}); }).then(function(){
       if(tplMode) sumData={at:'',rows:sumData.rows.map(function(x){return Object.assign({},x,{lv:null,rv:null})})};
       renderSum();
     });
   }
-  function openRekap(k){
-    rPick=k; var q=sumRow(k);
-    $('rName').textContent=k;
-    $('rN').value=(q.c&&q.c.rv)||''; $('rL').value=(q.l&&q.l.lv)||'';
-    $('rLWrap').classList.toggle('hidden',k==='PULSA');
+  function openRekap(x){
+    rPick=x; var cn=!!x.rn&&!x.rf, lb=!!x.l&&!x.lf;
+    $('rName').textContent=x.rn||x.l;
+    $('rN').value=x.rv==null?'':x.rv; $('rL').value=x.lv==null?'':x.lv;
+    $('rN').classList.toggle('hidden',!cn); $('rN').previousElementSibling.classList.toggle('hidden',!cn);
+    $('rLWrap').classList.toggle('hidden',!lb);
     $('rekapForm').classList.remove('hidden');
     $('rekapForm').scrollIntoView({behavior:'smooth',block:'nearest'});
   }
@@ -827,7 +864,9 @@ function doPost(e){
   }
   function openSaldo(x){
     sPick=x; $('sName').textContent=x.name; $('sAwal').textContent=rp(x.awal);
-    $('sP').value=x.p||''; $('sA').value=x.a||''; $('sT').value=x.t||'';
+    var ht=(saldoData.hasTrx!==false);
+    $('sP').value=x.p||''; $('sA').value=x.a||''; $('sT').value=ht?(x.t||''):'';
+    $('sT').classList.toggle('hidden',!ht); $('sT').previousElementSibling.classList.toggle('hidden',!ht);
     $('saldoForm').classList.remove('hidden'); updateSaldoEst();
     $('saldoForm').scrollIntoView({behavior:'smooth',block:'nearest'});
   }
@@ -925,7 +964,7 @@ function doPost(e){
       if(l.status==='ok' && l.mode==='tambah' && !l.undone && !l.isUndo && (l.type!=='acc' || l.accRow) && (!/^(saldo|rekap)$/.test(l.type) || l.old)){
         var b=document.createElement('button');b.className='btn';b.textContent='Batalkan';
         b.onclick=function(){ l.undone=true;
-          if(l.type==='rekap'){ enqueue({sheet:l.sheet,type:'rekap_undo',key:l.name,name:l.name,restore:l.old,desc:'kembali ke nilai sebelumnya',qty:-1,mode:'tambah'},true); return; }
+          if(l.type==='rekap'){ enqueue({sheet:l.sheet,type:'rekap_undo',row:l.row,sig:l.sig,name:l.name,restore:l.old,desc:'kembali ke nilai sebelumnya',qty:-1,mode:'tambah'},true); return; }
           if(l.type==='saldo'){ enqueue({sheet:l.sheet,type:'saldo_undo',row:l.row,name:l.name,restore:l.old,desc:'kembali ke nilai sebelumnya',qty:-1,mode:'tambah'},true); return; }
           if(l.type==='acc'){ enqueue({sheet:l.sheet,type:'acc_undo',row:l.accRow,col:l.accCol,name:l.name,srow:l.srow,sname:l.sname,kode:l.kode,harga:l.harga,fl:l.fl,cat:l.cat,qty:-1,mode:'tambah'},true); return; }
           enqueue({sheet:l.sheet,row:l.row,nameCol:l.nameCol,name:l.name,kode:l.kode,type:l.type,qty:-l.qty,mode:'tambah'},true); };
@@ -941,10 +980,10 @@ function doPost(e){
   function enqueue(e,isUndo){
     e.id = Date.now()+'-'+Math.random().toString(36).slice(2,8);
     var now=new Date();
-    e.wait = sheets.indexOf(e.sheet)<0;
+    e.wait = sheets.indexOf(e.sheet)<0; if(NS) e.cabang=NS;
     log.push({
       id:e.id, date:today, jam:now.toTimeString().slice(0,5),
-      sheet:e.sheet, row:e.row, nameCol:e.nameCol, name:e.name, kode:e.kode, srow:e.srow, sname:e.sname, fl:e.fl, cat:e.cat, desc:e.desc,
+      sheet:e.sheet, row:e.row, nameCol:e.nameCol, name:e.name, kode:e.kode, sig:e.sig, srow:e.srow, sname:e.sname, fl:e.fl, cat:e.cat, desc:e.desc,
       type:e.type, qty:isUndo?e.qty:Math.abs(e.qty), mode:e.mode,
       isUndo:!!isUndo, status:e.wait?'wait':'pend'
     });
@@ -995,7 +1034,7 @@ function doPost(e){
       }
       var e=queue[i];
       return postEntry(e).then(function(r){
-        if(r.ok===false && /PIN|Terlalu banyak/.test(r.error||'')){
+        if(r.ok===false && /PIN|Terlalu banyak|milik cabang/.test(r.error||'')){
           authBlock=true; setTimeout(function(){authBlock=false},600000);
           banner(r.error+'. Data tetap aman di antrean, perbaiki PIN di Pengaturan.','err');
           flushing=false; renderLog(); return;
@@ -1026,11 +1065,22 @@ function doPost(e){
 
   $('btnSetup').onclick=function(){$('setup').classList.toggle('hidden')};
   $('saveCfg').onclick=function(){
-    cfg.url=$('url').value.trim(); cfg.pin=$('pin').value.trim(); sv('rs_cfg',cfg); authBlock=false;
+    var nu=$('url').value.trim(), np=$('pin').value.trim(); cfg.url=nu; cfg.pin=np; authBlock=false;
     $('cfgStatus').className='sub';
     $('cfgStatus').textContent='Menghubungkan...';
-    api({action:'sheets'}).then(function(r){
+    api({action:'sheets'},true).then(function(r){
       if(!r.ok) throw new Error(r.error||'Gagal');
+      var c=r.cabang;
+      if(c&&c.kode){
+        BR[c.kode]={url:nu,pin:np,nama:c.nama||c.kode}; svG('rs_branches',BR); svG('rs_active',c.kode);
+        if(c.kode!==NS){
+          var old0=ld('rs_cfg',null);
+          if(!NS&&(!old0||!old0.url||old0.url===nu)){ migrateLegacy(c.kode); NS=c.kode; }
+          $('cfgStatus').textContent='Cabang '+(c.nama||c.kode)+' dikenali. Memuat ulang...';
+          setTimeout(function(){location.reload()},400); return;
+        }
+      }
+      sv('rs_cfg',cfg);
       $('cfgStatus').textContent='Terhubung. '+r.sheets.length+' sheet ditemukan.'; $('cfgStatus').className='sub ok';
       $('setup').classList.add('hidden'); $('app').classList.remove('hidden'); banner(''); renderLog();
       loadSheets(); flush();
@@ -1057,16 +1107,16 @@ function doPost(e){
   $('rClose').onclick=function(){ rPick=null; $('rekapForm').classList.add('hidden'); };
   $('rSave').onclick=function(){
     if(!rPick) return;
-    var q=sumRow(rPick), vals={}, parts=[], bad=false;
-    [['rN','n','Jumlah',q.c&&q.c.rv],['rL','l','Laba',q.l&&q.l.lv]].forEach(function(c){
-      var t=$(c[0]).value.trim(); if(t===''||(c[1]==='l'&&rPick==='PULSA')) return;
+    var x=rPick, vals={}, parts=[], bad=false, nm=x.rn||x.l;
+    [['rN','n','Jumlah',x.rv,!!x.rn&&!x.rf],['rL','l','Laba',x.lv,!!x.l&&!x.lf]].forEach(function(c){
+      var t=$(c[0]).value.trim(); if(t===''||!c[4]) return;
       var n=Number(t); if(!isFinite(n)||n<0){bad=true;return;}
       if(n===c[3]) return;
       vals[c[1]]=n; parts.push(c[2]+' '+(c[1]==='l'?rp(n):n));
     });
     if(bad||!parts.length){banner(bad?'Isi dengan angka yang benar.':'Tidak ada perubahan untuk disimpan.','err');return;}
     banner('');
-    enqueue({sheet:sheet,type:'rekap',key:rPick,name:rPick,vals:vals,desc:rPick+': '+parts.join(' · '),qty:1,mode:'ganti'});
+    enqueue({sheet:sheet,type:'rekap',row:x.row,sig:x.l+'|'+x.rn,name:nm,vals:vals,desc:nm+': '+parts.join(' · '),qty:1,mode:'ganti'});
     rPick=null; $('rekapForm').classList.add('hidden');
   };
   $('sP').oninput=updateSaldoEst; $('sA').oninput=updateSaldoEst;
