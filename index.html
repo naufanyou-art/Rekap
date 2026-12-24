@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#f6f7f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1110" media="(prefers-color-scheme: dark)">
 <style>
-:root{--bg:#f6f7f8;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#e5e7eb;--acc:#0a6c52;--acc-soft:#e8f4ef;--acc-ink:#fff;--track:#eceff1;--thumb:#fff;--warn:#92400e;--warn-soft:#fff7e6;--err:#b42318;--err-soft:#fef2f1;--ease:cubic-bezier(.2,.8,.2,1)}
+:root{--bg:#ebe9e9;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#e2e0e0;--acc:#0b5a32;--acc-soft:#e2f1e7;--acc-ink:#fff;--track:#e3e1e1;--thumb:#fff;--warn:#92400e;--warn-soft:#fff7e6;--err:#b42318;--err-soft:#fef2f1;--ease:cubic-bezier(.2,.8,.2,1)}
 @media (prefers-color-scheme:dark){:root{--bg:#0e1110;--card:#161a18;--ink:#eceff1;--mute:#8b9692;--line:#262c29;--acc:#2fb58a;--acc-soft:#12302a;--acc-ink:#04170f;--track:#1f2522;--thumb:#2c3430;--warn:#f0b955;--warn-soft:#2a2112;--err:#ff857c;--err-soft:#2e1a19}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));-webkit-font-smoothing:antialiased}
@@ -25,8 +25,8 @@ button,input,select{font:inherit;color:inherit}
 .btn{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;font-size:13.5px;font-weight:600;transition:background .2s,transform .2s var(--ease)}
 .btn:active{transform:scale(.97)}
 main{padding:16px;max-width:560px;margin:0 auto}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
-.card-title{font-size:14px;font-weight:650;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:12px}
+.card-title{font-size:16px;font-weight:700;margin:0 0 10px}
 #app>.card:first-child{display:flex;align-items:center;gap:12px;padding:10px 14px}
 #app>.card:first-child label{margin:0;white-space:nowrap}
 #app>.card:first-child select{min-height:40px}
@@ -119,6 +119,33 @@ body:has(.sheet:not(.hidden)){overflow:hidden}
 .nav button{position:relative;isolation:isolate;min-width:0}
 .nav button[aria-pressed=true]::before{content:"";position:absolute;top:2px;left:50%;width:46px;height:30px;transform:translateX(-50%);border-radius:15px;background:var(--acc-soft);z-index:-1}
 .bdg{position:absolute;top:0;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--acc);color:var(--acc-ink);font-size:10px;font-weight:700;display:grid;place-items:center;pointer-events:none}
+#app .dash{display:grid;gap:12px;margin-bottom:12px}
+.dash .card{margin:0}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px;min-width:0}
+.kpi.dark{background:var(--acc);color:var(--acc-ink);border-color:transparent}
+.kt{font-size:12.5px;opacity:.75;font-weight:600}
+.kv{font-size:21px;font-weight:800;letter-spacing:-.02em;margin:6px 0;line-height:1.15;overflow-wrap:anywhere}
+.bd{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px}
+.bd.up{background:#b8f23a;color:#173300}.bd.down{background:#ff4d3d;color:#fff}.bd.flat{background:var(--acc-soft);color:var(--acc)}
+.ks{font-size:11px;opacity:.7;margin-left:6px}
+.donutWrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.donut{width:132px;height:132px;border-radius:50%;flex:0 0 auto;position:relative;animation:fadeIn .6s ease-out}
+.donut::after{content:"";position:absolute;inset:28px;border-radius:50%;background:var(--card)}
+.legend{flex:1;min-width:150px;display:grid;gap:8px;font-size:13px}
+.lg{display:flex;align-items:center;gap:8px}
+.lg i{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+.lg b{margin-left:auto;font-weight:700}
+.bars{display:flex;align-items:flex-end;gap:8px;height:150px;margin-top:12px}
+.bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-width:0}
+.bar{width:100%;max-width:34px;border-radius:12px;background:#8fe3a8;transform-origin:bottom;animation:grow .6s var(--ease)}
+.bcol.today .bar{background:var(--acc)}
+.bl{font-size:11px;color:var(--mute)}.bv{font-size:10.5px;font-weight:700}
+.hbar{height:10px;border-radius:6px;background:var(--track);overflow:hidden}
+.hbar>div{height:100%;background:var(--acc);border-radius:6px;transform-origin:left;animation:growx .6s var(--ease)}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes growx{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (min-width:900px){main{max-width:1000px}#app .dash{grid-template-columns:repeat(2,1fr)}.dash .kpis{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}}
 .hidden{display:none!important}
 </style>
 </head>
@@ -130,7 +157,7 @@ body:has(.sheet:not(.hidden)){overflow:hidden}
 <main>
   <div id="banner"></div>
   <section class="card" id="setup">
-    <div class="card-title">Pengaturan Koneksi <span class="sub">v2.9.1</span></div>
+    <div class="card-title">Pengaturan Koneksi <span class="sub">v2.10</span></div>
     <div id="cabWrap"><label>Cabang tersimpan</label><div id="cabList" style="display:flex;gap:8px;flex-wrap:wrap"></div><p class="hint">Untuk menambah cabang, isi alamat Web App dan PIN cabang baru di bawah, lalu Simpan. Cabang dikenali otomatis.</p></div>
     <label for="url">Alamat Web App (berakhiran /exec)</label>
     <input id="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec">
@@ -243,8 +270,9 @@ body:has(.sheet:not(.hidden)){overflow:hidden}
     </div>
 
     <div id="ringView" class="hidden">
+      <div class="dash" id="dash"></div>
       <div class="card">
-        <div class="row2"><span class="card-title" style="margin:0">Ringkasan hari ini</span><button class="btn" id="sumRefresh">Muat ulang</button></div>
+        <div class="row2"><span class="card-title" style="margin:0">Rincian laporan</span><button class="btn" id="sumRefresh">Muat ulang</button></div>
         <div class="sub" id="sumAt" style="margin-top:2px"></div>
         <ul class="res" id="sumList" style="max-height:none"></ul>
       </div>
@@ -263,7 +291,7 @@ body:has(.sheet:not(.hidden)){overflow:hidden}
 
 <script type="text/plain" id="gs">// Rekapan Srogo - tempel di Ekstensi > Apps Script
 var PIN = '1234'; // GANTI dengan PIN-mu sendiri
-var VER = '2.8';
+var VER = '2.10';
 var CABANG = ''; // kosongkan = nama cabang otomatis dari kata pertama judul file (SROGO, ASA). Isi supaya nama tetap walau file diganti nama
 
 function json_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -382,7 +410,7 @@ function accScan_(sh){
         var s0 = String(v[k][ket]).trim();
         if (s0 && norm_(s0) !== 'KET') { name = s0; break; }
       }
-      var free = {TG:[], CASE:[], ELEKTRIKAL:[]}, cur = '';
+      var free = {TG:[], CASE:[], ELEKTRIKAL:[]}, cur = '', cnt = 0, sum = 0;
       for (r = i; r < v.length && r < i + 90; r++) {
         var lab = norm_(v[r][no]);
         if (r > i && (/^TOTAL/.test(lab) || /^TOTAL/.test(norm_(v[r][ket])))) break;
@@ -392,9 +420,10 @@ function accScan_(sh){
         if (cur && (typeof v[r][no] === 'number' || /^\d+$/.test(lab))) {
           var empty = v[r][ket] === '' && v[r][j] === '' && v[r][j + 1] === '' && !f[r][ket] && !f[r][j] && !f[r][j + 1];
           if (empty) free[cur].push(r + 1);
+          else if (String(v[r][ket]).trim() !== '') { cnt++; if (typeof v[r][j] === 'number') sum += v[r][j]; }
         }
       }
-      if (name) blocks.push({name:name, ket:ket + 1, free:free});
+      if (name) blocks.push({name:name, ket:ket + 1, free:free, n:cnt, sum:sum});
     }
   }
   return {blocks:blocks, stock:stock, dbg:{start:start + 1, hdr:hdr, hl:hl}};
@@ -574,6 +603,14 @@ function rekap_(sh, d){
   return {ok:true, name:d.name, old:old, totalRp:tot.lv, totalTrx:tot.rv};
 }
 
+function trenDay_(sh){
+  var S = sumScan_(sh);
+  if (!S || !S.rows.length) return null;
+  var tot = S.rows[S.rows.length - 1], r = {total:tot.lv, trx:tot.rv, saldo:null, acc:null};
+  S.rows.forEach(function(x){ var t = norm_(x.l); if (t === 'PULSA') r.saldo = x.lv; else if (t === 'ACC') r.acc = x.lv; });
+  return r;
+}
+
 function doGet(e){
   var p = e.parameter || {};
   var er = auth_(p.pin);
@@ -583,6 +620,19 @@ function doGet(e){
   if (p.action === 'sheets') return json_({ok:true, ver:VER, cabang:cabang_(), sheets:ss.getSheets().map(function(s){ return s.getName(); })});
   var sh = ss.getSheetByName(String(p.sheet || ''));
   if (!sh) return json_({ok:false, error:'Sheet "' + p.sheet + '" belum ada'});
+  if (p.action === 'tren') {
+    var cur0 = Number(p.sheet), cc = CacheService.getScriptCache(), days = [];
+    ss.getSheets().map(function(x){ return x.getName(); })
+      .filter(function(n){ return /^\d+$/.test(n) && Number(n) <= cur0; })
+      .sort(function(a, b){ return Number(a) - Number(b); }).slice(-8)
+      .forEach(function(n){
+        var key = 'tren_' + n, hit = (Number(n) < cur0) ? cc.get(key) : null, d;
+        if (hit) d = JSON.parse(hit);
+        else { d = trenDay_(ss.getSheetByName(n)); if (d && Number(n) < cur0) cc.put(key, JSON.stringify(d), 1800); }
+        if (d) { d.sheet = n; days.push(d); }
+      });
+    return json_({ok:true, days:days});
+  }
   if (p.action === 'ringkas') {
     var SM = sumScan_(sh);
     if (!SM) return json_({ok:false, error:'Tabel penjualan tidak ditemukan'});
@@ -595,7 +645,7 @@ function doGet(e){
   }
   if (p.action === 'acc') {
     var A = accScan_(sh);
-    return json_({ok:true, dbg:{start:A.dbg.start, hdr:A.dbg.hdr, hl:A.dbg.hl, stock:A.stock.length, fl:A.blocks.length}, stock:A.stock, fl:A.blocks.map(function(b){ return {name:b.name, free:{TG:b.free.TG.length, CASE:b.free.CASE.length, ELEKTRIKAL:b.free.ELEKTRIKAL.length}}; })});
+    return json_({ok:true, dbg:{start:A.dbg.start, hdr:A.dbg.hdr, hl:A.dbg.hl, stock:A.stock.length, fl:A.blocks.length}, stock:A.stock, fl:A.blocks.map(function(b){ return {name:b.name, free:{TG:b.free.TG.length, CASE:b.free.CASE.length, ELEKTRIKAL:b.free.ELEKTRIKAL.length}, n:b.n, sum:b.sum}; })});
   }
   return json_({ok:true, sheet:p.sheet, products:scan_(sh).products});
 }
@@ -713,7 +763,7 @@ function doPost(e){
   var today = ymd();
   var queue = ld('rs_queue',[]);
   var log = ld('rs_log',[]).filter(function(x){return x.date===today});
-  var sheets = ld('rs_sheets',[]), sheet = '', products = [], type = 'terjual', picked = null, tplMode = false, accData = {fl:[],stock:[]}, saldoData = {rows:[],total:0}, sPick = null, accDbg = {}, curSrc = '', sumData = {rows:[],at:''}, rPick = null, APP_VER = '2.8', serverOld = false, authBlock = false, lastRk = 'terjual', logAll = true, toastT = 0;
+  var sheets = ld('rs_sheets',[]), sheet = '', products = [], type = 'terjual', picked = null, tplMode = false, accData = {fl:[],stock:[]}, saldoData = {rows:[],total:0}, sPick = null, accDbg = {}, curSrc = '', sumData = {rows:[],at:''}, rPick = null, APP_VER = '2.10', serverOld = false, authBlock = false, lastRk = 'terjual', logAll = true, toastT = 0, trenData = [], sumT = 0;
   var TL = {terjual:'Terjual', akhir:'Stok akhir', masuk:'Masuk', keluar:'Keluar', acc:'ACC', acc_undo:'Batal ACC', saldo:'Saldo', saldo_undo:'Batal saldo', rekap:'Rekap bank', rekap_undo:'Batal rekap'};
 
   $('gsView').textContent = $('gs').textContent;
@@ -784,7 +834,7 @@ function doPost(e){
       if(!real) products = asTemplate(products);
       banner('Daftar barang tidak bisa dimuat ('+err.message+'). '+(products.length?'Memakai daftar tersimpan.':''),'warn');
     }).then(function(){
-      picked=null; $('pick').classList.add('hidden'); renderRes(); loadAcc(src); loadSaldo(src); loadSum(src);
+      picked=null; $('pick').classList.add('hidden'); renderRes(); loadAcc(src); loadSaldo(src); loadSum(src); loadTren(src);
       if(tplMode) banner('Sheet '+sheet+' belum dibuat. Daftar dari Sheet '+src+'. Yang kamu isi menunggu dan masuk otomatis.','warn');
     });
   }
@@ -811,7 +861,7 @@ function doPost(e){
     accData.fl.forEach(function(x){var o=document.createElement('option');o.value=x.name;o.textContent=x.name;sel.appendChild(o);});
     if(accData.fl.some(function(x){return x.name===last})) sel.value=last;
     $('catSel').value=ld('rs_cat','TG');
-    updateCat(); renderRes();
+    updateCat(); renderRes(); renderDash();
   }
   function loadAcc(src){
     return api({action:'acc',sheet:src}).then(function(r){
@@ -861,6 +911,7 @@ function doPost(e){
       ul.appendChild(li);
     });
     $('sumAt').textContent=sumData.at?('Diperbarui '+sumData.at):'';
+    renderDash();
     var rl=$('rekapList'); rl.innerHTML='';
     rekapRows().forEach(function(x){
       var cn=!!x.rn&&!x.rf, lb=!!x.l&&!x.lf, li=document.createElement('li'), t=[];
@@ -890,6 +941,61 @@ function doPost(e){
     $('rLWrap').classList.toggle('hidden',!lb);
     $('rekapForm').classList.remove('hidden');
     $('rekapForm').scrollIntoView({behavior:'smooth',block:'nearest'});
+  }
+  var PAL=['#0b5a32','#139a52','#2fcf76','#8fe3a8','#c3eed0','#aab7b0'];
+  function nrm(x){return String(x||'').toUpperCase().replace(/\s+/g,' ').trim();}
+  function mshort(n){ n=Number(n)||0; return n>=1e6?(n/1e6).toFixed(1).replace('.',',')+' jt':Math.round(n/1000)+' rb'; }
+  function pctTxt(cur,prev){ if(!prev||!isFinite(prev)||cur==null) return ''; var p=(cur-prev)/prev*100, c=p>0.05?'up':(p<-0.05?'down':'flat'); return '<span class="bd '+c+'">'+(p>0?'+':'')+p.toFixed(1).replace('.',',')+'%</span>'; }
+  function todayMt(){
+    var m={total:null,trx:null,saldo:null,acc:null};
+    sumData.rows.forEach(function(x){
+      var t=nrm(x.l);
+      if(/^TOTAL PENJUALAN/.test(t)){ m.total=x.lv; m.trx=x.rv; }
+      else if(t==='PULSA') m.saldo=x.lv; else if(t==='ACC') m.acc=x.lv;
+    });
+    return m;
+  }
+  function renderDash(){
+    var el=$('dash'); if(!el) return;
+    if(tplMode){ el.innerHTML='<div class="note">Sheet hari ini belum dibuat. Dashboard tampil setelah ada data.</div>'; return; }
+    if(!sumData.rows.length){ el.innerHTML=''; return; }
+    var m=todayMt(), days=trenData||[], i=-1, k;
+    for(k=0;k<days.length;k++) if(days[k].sheet===curSrc) i=k;
+    var pv=i>0?days[i-1]:null;
+    function card(t,val,cur,pre,cls){ var b=(pv&&pre)?pctTxt(cur,pre):''; return '<div class="kpi '+cls+'"><div class="kt">'+t+'</div><div class="kv">'+val+'</div><div>'+(b?b+'<span class="ks">vs kemarin</span>':'&nbsp;')+'</div></div>'; }
+    var h='<div class="kpis">'+
+      card('Total penjualan',rp(m.total),m.total,pv&&pv.total,'dark')+
+      card('Total transaksi',m.trx==null?'—':m.trx,m.trx,pv&&pv.trx,'')+
+      card('Penjualan saldo',rp(m.saldo),m.saldo,pv&&pv.saldo,'')+
+      card('Penjualan ACC',rp(m.acc),m.acc,pv&&pv.acc,'')+'</div>';
+    var it=sumData.rows.filter(function(x){return x.lv>0&&!/^TOTAL/i.test(x.l);}).map(function(x){return {n:x.l.replace(/\s*\((transfer|top up)\)/i,''),v:x.lv};}).sort(function(a,b){return b.v-a.v;});
+    var sum=0; it.forEach(function(x){sum+=x.v;});
+    if(it.length>5){ var rest=it.slice(5).reduce(function(a,x){return a+x.v},0); it=it.slice(0,5); it.push({n:'Lainnya',v:rest}); }
+    if(sum>0){
+      var acc=0, stops=[], lg='';
+      it.forEach(function(x,j){ var p=x.v/sum*100, c=PAL[j%PAL.length]; stops.push(c+' '+acc.toFixed(2)+'% '+(acc+p).toFixed(2)+'%'); acc+=p; lg+='<div class="lg"><i style="background:'+c+'"></i>'+esc(x.n)+'<b>'+p.toFixed(0)+'%</b></div>'; });
+      h+='<div class="card"><div class="card-title">Komposisi penjualan</div><div class="donutWrap"><div class="donut" style="background:conic-gradient('+stops.join(',')+')"></div><div class="legend">'+lg+'</div></div></div>';
+    }
+    var bd=days.slice(-7);
+    if(bd.length>1){
+      var vals=bd.map(function(d){ return (d.sheet===curSrc&&m.total!=null)?m.total:(d.total||0); }), mx=Math.max.apply(null,vals), bh='';
+      bd.forEach(function(d,j){ bh+='<div class="bcol'+(d.sheet===curSrc?' today':'')+'"><div class="bv">'+mshort(vals[j])+'</div><div class="bar" style="height:'+Math.max(4,Math.round(vals[j]/(mx||1)*96))+'px"></div><div class="bl">'+esc(d.sheet)+'</div></div>'; });
+      h+='<div class="card"><div class="card-title">Penjualan 7 hari terakhir</div><div class="bars">'+bh+'</div></div>';
+    }
+    var fl=(accData.fl||[]).filter(function(x){return (x.sum||0)>0||(x.n||0)>0;}).sort(function(a,b){return (b.sum||0)-(a.sum||0);}).slice(0,8);
+    if(fl.length){
+      var mf=fl[0].sum||1, fh='';
+      fl.forEach(function(x){ fh+='<div style="margin-bottom:12px"><div class="lg" style="margin-bottom:5px">'+esc(x.name)+'<b>'+rp(x.sum||0)+'</b></div><div class="hbar"><div style="width:'+Math.max(2,Math.round((x.sum||0)/mf*100))+'%"></div></div><div class="sub" style="margin-top:3px">'+(x.n||0)+' barang</div></div>'; });
+      h+='<div class="card"><div class="card-title">ACC per frontliner</div>'+fh+'</div>';
+    }
+    el.innerHTML=h;
+  }
+  function loadTren(src){
+    if(!src||tplMode){ trenData=[]; renderDash(); return Promise.resolve(); }
+    return api({action:'tren',sheet:src}).then(function(r){
+      if(!r.ok||!r.days) throw new Error('kode server lama');
+      trenData=r.days; sv('rs_tren_'+src,trenData);
+    }).catch(function(){ trenData=ld('rs_tren_'+src,[]); }).then(renderDash);
   }
   function sVal(id,cur){var q=$(id).value.trim(); return q===''?cur:Number(q);}
   function updateSaldoEst(){
@@ -1050,6 +1156,7 @@ function doPost(e){
         if(l){l.status='ok'; if(r.accRow){l.accRow=r.accRow;l.accCol=r.accCol;l.harga=e.harga;} if(r.warn)l.warn=r.warn; if(r.old)l.old=r.old;}
         if(!r.dup){
           if(e.type==='rekap'||e.type==='rekap_undo') loadSum(curSrc);
+          clearTimeout(sumT); sumT=setTimeout(function(){ loadSum(curSrc); },1500);
           if(e.type==='saldo'||e.type==='saldo_undo'){
             saldoData.rows.forEach(function(x){ if(x.row===e.row&&x.name===e.name&&r.vals){ x.p=r.vals.p;x.a=r.vals.a;x.t=r.vals.t;x.pen=r.vals.pen; } });
             if(r.total!=null) saldoData.total=r.total;
@@ -1166,7 +1273,7 @@ function doPost(e){
       }
     });
   });
-  $('sumRefresh').onclick=function(){ loadSum(curSrc); };
+  $('sumRefresh').onclick=function(){ loadSum(curSrc); loadTren(curSrc); loadAcc(curSrc); };
   $('rClose').onclick=function(){ rPick=null; $('rekapForm').classList.add('hidden'); };
   $('rSave').onclick=function(){
     if(!rPick) return;
